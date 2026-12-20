@@ -193,7 +193,7 @@ async function run(){
   try{
     const res = await fetch('/predict',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({text,followers:+$('followers').value||0,niche:$('niche').value})});
-    const d = await res.json(); if(!res.ok) throw new Error(d.detail||'Request failed');
+    const d = await res.json().catch(()=>({detail:`HTTP ${res.status}`})); if(!res.ok) throw new Error(typeof d.detail==='string'?d.detail:JSON.stringify(d.detail??d));
     const prev = history[0]?.score; render(d, prev, text); addHist(text, d.score);
   }catch(e){ $('out').innerHTML = `<div class="empty"><div class="glyph">!</div><p style="color:var(--red)">${esc(e.message)}</p></div>`; }
   $('go').textContent = 'Forecast'; upd();
