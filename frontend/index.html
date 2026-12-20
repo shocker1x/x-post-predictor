@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Forecast — post predictor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#000;--panel:#16181c;--panel2:#202327;--line:#2f3336;--text:#e7e9ea;--soft:#71767b;
+    --blue:#1d9bf0;--blue-h:#1a8cd8;--blue-soft:rgba(29,155,240,.14);--green:#00ba7c;--pink:#f91880;--red:#f4212e}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.5;
+    background-image:radial-gradient(#1a1d21 0.7px,transparent 0.7px);background-size:20px 20px}
+  .serif{font-family:"Instrument Serif",serif;font-weight:400}
+  .label{font:500 11px "JetBrains Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--soft);display:block}
+  em{font-style:italic;color:var(--blue)}
+
+  .app{position:relative;display:grid;grid-template-columns:270px 620px 340px;justify-content:center;min-height:100vh}
+  .col{border-right:1px solid var(--line)} .col:first-child{border-left:1px solid var(--line)}
+  .sticky{position:sticky;top:0}
+
+  /* left */
+  .left{padding:28px 22px}
+  .brand{font:400 30px "Instrument Serif",serif;letter-spacing:.2px}
+  .about{color:var(--soft);margin:10px 0 32px;font-size:14px}
+  .settings{display:flex;flex-direction:column;gap:18px}
+  .field input,.field select{width:100%;margin-top:8px;appearance:none;background:var(--panel);border:1px solid var(--line);border-radius:10px;
+    padding:11px 13px;color:var(--text);font:500 14px Inter,sans-serif;outline:0;transition:border .2s,box-shadow .2s}
+  .field input:focus,.field select:focus{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-soft)}
+  .field select{background-image:linear-gradient(45deg,transparent 50%,var(--soft) 50%),linear-gradient(135deg,var(--soft) 50%,transparent 50%);
+    background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px;background-repeat:no-repeat}
+  .field select option{background:var(--panel)}
+  .hist{margin-top:36px}
+  .hitem{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid var(--line);cursor:pointer}
+  .ht{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:17px "Instrument Serif",serif;transition:color .15s}
+  .hitem:hover .ht{color:var(--blue)}
+  .hs{font:500 12px "JetBrains Mono",monospace;flex:none;padding-top:3px}
+
+  /* center */
+  .head{position:sticky;top:0;z-index:5;background:rgba(0,0,0,.72);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);padding:16px 24px;display:flex;justify-content:space-between;align-items:baseline}
+  .intro{padding:40px 24px 28px;border-bottom:1px solid var(--line)}
+  .intro h1{font:400 clamp(36px,5vw,52px)/1.02 "Instrument Serif",serif;margin:0 0 10px;letter-spacing:-.4px}
+  .intro p{color:var(--soft);margin:0;font-size:16px}
+  .compose{padding:22px 24px;border-bottom:1px solid var(--line)}
+  textarea{width:100%;min-height:140px;background:transparent;border:0;outline:0;resize:none;color:var(--text);font:22px/1.45 "Instrument Serif",serif;margin-top:10px}
+  textarea::placeholder{color:#4a4f55;font-style:italic}
+  .cfoot{display:flex;justify-content:space-between;align-items:center;border-top:1px dashed var(--line);padding-top:14px;margin-top:8px}
+  .meta{display:flex;align-items:center;gap:12px;font:12px "JetBrains Mono",monospace;color:var(--soft)}
+  .cring{width:22px;height:22px} .cring circle{fill:none;stroke-width:2.5;transition:stroke-dashoffset .2s}
+  .over{color:var(--red)}
+  .btn{background:var(--blue);color:#fff;border:0;border-radius:999px;padding:11px 24px;font:600 15px Inter,sans-serif;cursor:pointer;transition:background .2s,transform .1s}
+  .btn:hover{background:var(--blue-h)} .btn:active{transform:scale(.98)} .btn:disabled{opacity:.45;cursor:default}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--soft);padding:6px 14px;font-size:13px}
+  .btn.ghost:hover{color:var(--text);border-color:var(--text)}
+
+  .results{padding:8px 24px 40px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px;margin-top:18px;
+    box-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 24px 48px -32px rgba(0,0,0,.9)}
+  .scorewrap{display:flex;gap:26px;align-items:center}
+  .ring{position:relative;width:132px;height:132px;flex:none}
+  .ring svg{transform:rotate(-90deg)} .ring circle{fill:none;stroke-width:8}
+  .ring .track{stroke:var(--blue-soft)} .ring .val{stroke-linecap:round;transition:stroke-dashoffset 1.1s cubic-bezier(.2,.8,.2,1)}
+  .ring .num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .ring .num b{font:400 50px/1 "Instrument Serif",serif} .ring .num span{font:11px "JetBrains Mono",monospace;color:var(--soft)}
+  .verdict{font:400 28px/1.15 "Instrument Serif",serif;margin:8px 0 6px}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);margin-top:24px;border-top:1px solid var(--line)}
+  .stat{padding:16px 0 2px} .stat+.stat{border-left:1px solid var(--line);padding-left:18px}
+  .stat b{display:block;font:400 24px/1.1 "Instrument Serif",serif;margin-top:6px}
+  .stat.l b{color:var(--pink)} .stat.rt b{color:var(--green)} .stat.r b{color:var(--blue)} .stat.i b{color:var(--text)}
+  @media(max-width:560px){.stats{grid-template-columns:1fr 1fr}.stat:nth-child(3){border-left:0;padding-left:0}}
+  .bk{display:grid;grid-template-columns:96px 1fr 26px;gap:14px;align-items:center;margin:11px 0;font-size:13.5px;text-transform:capitalize}
+  .bar{height:6px;background:var(--panel2);border-radius:3px;overflow:hidden}
+  .bar i{display:block;height:100%;width:0;border-radius:3px;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+  .bk b{font:500 12px "JetBrains Mono",monospace;text-align:right}
+  .twocol{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+  .list{list-style:none;padding:0;margin:10px 0 0}
+  .list li{position:relative;padding-left:18px;margin:9px 0;font-size:14px}
+  .list li::before{content:"";position:absolute;left:0;top:.6em;width:7px;height:7px;border-radius:50%}
+  .plus li::before{background:var(--green)} .minus li::before{background:var(--red)}
+  .rw{border-top:1px solid var(--line);padding:20px 0 4px} .rw:first-of-type{border-top:0;padding-top:6px}
+  .rwh{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .pill{font:500 12px "JetBrains Mono",monospace;background:var(--blue-soft);color:var(--blue);border-radius:999px;padding:3px 10px}
+  .pill.up{background:rgba(0,186,124,.14);color:var(--green)}
+  .rwt{font:20px/1.45 "Instrument Serif",serif;white-space:pre-wrap;margin:12px 0 6px}
+  .why{font-size:13px;color:var(--soft);font-style:italic}
+  .empty{min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--soft)}
+  .glyph{font:400 80px/1 "Instrument Serif",serif;color:var(--line)}
+  .dots span{display:inline-block;width:7px;height:7px;margin:0 3px;border-radius:50%;background:var(--blue);animation:b 1s infinite}
+  .dots span:nth-child(2){animation-delay:.15s}.dots span:nth-child(3){animation-delay:.3s}
+  @keyframes b{0%,80%,100%{opacity:.25;transform:none}40%{opacity:1;transform:translateY(-5px)}}
+  .fade{animation:fade .6s ease both} @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+  .loggrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
+  .loggrid input{width:100%;margin-top:6px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--text);font:500 14px Inter,sans-serif;outline:0}
+  .loggrid input:focus{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-soft)}
+  .logfoot{display:flex;justify-content:space-between;align-items:center;gap:12px}
+  .cal{margin-top:28px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+  .cal b{display:block;font:400 22px "Instrument Serif",serif;margin-top:4px}
+  .cmp{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+  .cmp div{font-size:13px} .cmp b{display:block;font:400 20px "Instrument Serif",serif}
+  .hitc{color:var(--green)} .missc{color:var(--red)}
+  @media(max-width:560px){.loggrid,.cmp{grid-template-columns:1fr 1fr}}
+  /* right */
+  .right{padding:28px 22px}
+  .tips{margin-top:14px}
+  .tip{padding:14px 0;border-top:1px solid var(--line)}
+  .tip b{display:block;font:400 20px/1.25 "Instrument Serif",serif;margin-top:4px}
+  .note{margin-top:24px}
+
+  @media(max-width:1240px){.app{grid-template-columns:270px 620px}.right{display:none}}
+  @media(max-width:900px){.app{grid-template-columns:1fr}.col{border:0}.left{border-bottom:1px solid var(--line)}.left .sticky{position:static}}
+  @media(max-width:560px){.twocol{grid-template-columns:1fr}.scorewrap{flex-direction:column;align-items:flex-start}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="col left"><div class="sticky">
+    <div class="brand">Fore<em>cast</em></div>
+    <p class="about">A quiet read on how your post will land.</p>
+    <div class="settings">
+      <label class="field"><span class="label">Followers</span><input id="followers" type="number" min="0" value="1000"></label>
+      <label class="field"><span class="label">Niche</span>
+        <select id="niche"><option>general</option><option>tech</option><option>AI</option><option>startups</option><option>finance</option><option>fitness</option><option>memes</option><option>politics</option><option>sports</option></select></label>
+    </div>
+    <div class="cal"><span class="label">Calibration</span><b id="calN">Not calibrated yet</b>
+      <div class="why" id="calNote">Log real results after posting to tune forecasts to your account.</div></div>
+    <div class="hist"><span class="label">Recent</span><div id="hist" style="margin-top:10px"><div class="why">Nothing yet.</div></div></div>
+  </div></aside>
+
+  <main class="col">
+    <div class="head"><span class="label">Predict</span><span class="label">Ctrl + Enter</span></div>
+    <section class="intro">
+      <h1>Know how it lands <em>before</em> you post.</h1>
+      <p>Paste a draft. Get a score, an engagement estimate, and sharper rewrites.</p>
+    </section>
+    <div class="compose">
+      <span class="label">Your draft</span>
+      <textarea id="text" placeholder="Write something worth reading…"></textarea>
+      <div class="cfoot">
+        <div class="meta">
+          <svg class="cring" viewBox="0 0 30 30"><circle cx="15" cy="15" r="12" stroke="#2f3336"/><circle id="cring" cx="15" cy="15" r="12" stroke="#1d9bf0" stroke-dasharray="75.4" stroke-dashoffset="75.4" transform="rotate(-90 15 15)"/></svg>
+          <span id="cnt">0 / 280</span><span id="words">0 words</span>
+        </div>
+        <button class="btn" id="go" disabled>Forecast</button>
+      </div>
+    </div>
+    <div class="results" id="out">
+      <div class="empty"><div class="glyph">“ ”</div><p>Your forecast will appear here.</p></div>
+    </div>
+  </main>
+
+  <aside class="col right"><div class="sticky">
+    <span class="label">What tends to work</span>
+    <div class="tips">
+      <div class="tip"><span class="label">Hooks</span><b>Make the first line do the work.</b></div>
+      <div class="tip"><span class="label">Links</span><b>Put links in a reply, not the post.</b></div>
+      <div class="tip"><span class="label">Specifics</span><b>Numbers beat vague claims.</b></div>
+      <div class="tip"><span class="label">Replies</span><b>End with a real question.</b></div>
+      <div class="tip"><span class="label">Hashtags</span><b>Zero to two. Never more.</b></div>
+    </div>
+    <span class="label note">Estimates are directional, not guarantees</span>
+  </div></aside>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = n => n>=1e6?(n/1e6).toFixed(1).replace('.0','')+'M':n>=1e4?(n/1e3).toFixed(1).replace('.0','')+'K':n.toLocaleString();
+const rng = r => `${fmt(r[0])}–${fmt(r[1])}`;
+const verdict = s => s>=85?'Exceptional — ship it.':s>=70?'Strong. A few tweaks from great.':s>=50?'Solid, but easy to scroll past.':s>=30?'Needs a sharper angle.':'Rethink the hook.';
+const col = v => v>=7?'var(--green)':v>=4?'var(--blue)':'var(--red)';
+const scol = s => s>=70?'var(--green)':s>=40?'var(--blue)':'var(--red)';
+const history = [];
+
+function upd(){
+  const t = $('text').value, n = t.length, c = $('cring');
+  c.style.strokeDashoffset = 75.4*(1-Math.min(n,280)/280);
+  c.style.stroke = n>280?'#f4212e':n>260?'#ffd400':'#1d9bf0';
+  $('cnt').textContent = `${n} / 280`; $('cnt').classList.toggle('over', n>280);
+  $('words').textContent = `${t.trim()?t.trim().split(/\s+/).length:0} words`;
+  $('go').disabled = !t.trim();
+  $('text').style.height='auto'; $('text').style.height=Math.max(140,$('text').scrollHeight)+'px';
+}
+$('text').oninput = upd;
+$('text').onkeydown = e => { if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!$('go').disabled) run(); };
+$('go').onclick = run;
+
+async function run(){
+  const text = $('text').value.trim(); if(!text) return;
+  $('go').disabled = true; $('go').textContent = 'Reading the room…';
+  $('out').innerHTML = '<div class="empty"><div class="dots"><span></span><span></span><span></span></div><p>Analyzing your post…</p></div>';
+  try{
+    const res = await fetch('/predict',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({text,followers:+$('followers').value||0,niche:$('niche').value})});
+    const d = await res.json(); if(!res.ok) throw new Error(d.detail||'Request failed');
+    const prev = history[0]?.score; render(d, prev, text); addHist(text, d.score);
+  }catch(e){ $('out').innerHTML = `<div class="empty"><div class="glyph">!</div><p style="color:var(--red)">${esc(e.message)}</p></div>`; }
+  $('go').textContent = 'Forecast'; upd();
+}
+
+function addHist(text, score){
+  history.unshift({text, score}); history.splice(6);
+  $('hist').innerHTML = history.map((h,i)=>`<div class="hitem" data-h="${i}"><span class="ht">${esc(h.text)}</span><span class="hs" style="color:${scol(h.score)}">${h.score}</span></div>`).join('');
+  document.querySelectorAll('[data-h]').forEach(el=>el.onclick=()=>{ $('text').value=history[el.dataset.h].text; upd(); scrollTo({top:0,behavior:'smooth'}); $('text').focus(); });
+}
+
+function render(d, prev, text){
+  const p = d.prediction, C = 2*Math.PI*58, sc = scol(d.score);
+  const bk = Object.entries(d.breakdown||{}).map(([k,v])=>`<div class="bk"><span>${esc(k.replace('_',' '))}</span><div class="bar"><i data-w="${v*10}" style="background:${col(v)}"></i></div><b>${v}</b></div>`).join('');
+  const li = a => (a||[]).map(x=>`<li>${esc(x)}</li>`).join('');
+  const rws = (d.rewrites||[]).map((r,i)=>{ const diff=r.score-d.score; return `<div class="rw">
+      <div class="rwh"><div><span class="pill ${diff>0?'up':''}">${r.score}${diff>0?' ↑'+diff:''}</span>
+        <span class="label" style="display:inline;margin-left:10px">~${rng(r.prediction.likes)} likes · ${rng(r.prediction.impressions)} views</span></div>
+        <div style="display:flex;gap:6px"><button class="btn ghost" data-copy="${i}">Copy</button><button class="btn ghost" data-use="${i}">Use</button></div></div>
+      <div class="rwt">${esc(r.text)}</div><div class="why">${esc(r.why)}</div></div>`; }).join('');
+
+  $('out').innerHTML = `
+    <div class="card fade">
+      <div class="scorewrap">
+        <div class="ring"><svg width="132" height="132"><circle class="track" cx="66" cy="66" r="58"/>
+          <circle class="val" id="arc" cx="66" cy="66" r="58" stroke="${sc}" stroke-dasharray="${C}" stroke-dashoffset="${C}"/></svg>
+          <div class="num"><b>${d.score}</b><span>/ 100</span></div></div>
+        <div><span class="label">Forecast</span><p class="verdict">${verdict(d.score)}</p>
+          ${prev!==undefined?`<span class="label">Previous · ${prev}</span>`:''}</div>
+      </div>
+      <div class="stats">
+        <div class="stat l"><span class="label">Likes</span><b>${rng(p.likes)}</b></div>
+        <div class="stat rt"><span class="label">Reposts</span><b>${rng(p.reposts)}</b></div>
+        <div class="stat r"><span class="label">Replies</span><b>${rng(p.replies)}</b></div>
+        <div class="stat i"><span class="label">Impressions</span><b>${rng(p.impressions)}</b></div>
+      </div>
+    </div>
+    <div class="card fade" style="animation-delay:.08s"><span class="label">Breakdown</span>${bk}</div>
+    <div class="card fade twocol" style="animation-delay:.16s">
+      <div><span class="label">Working</span><ul class="list plus">${li(d.strengths)}</ul></div>
+      <div><span class="label">Holding it back</span><ul class="list minus">${li(d.weaknesses)}</ul></div>
+    </div>
+    <div class="card fade" style="animation-delay:.24s"><span class="label">Rewrites</span>${rws}</div>
+    <div class="card fade" style="animation-delay:.32s" id="logcard">
+      <span class="label">Posted it? Log actual results</span>
+      <div class="loggrid">
+        <label><span class="label">Likes</span><input id="aL" type="number" min="0"></label>
+        <label><span class="label">Reposts</span><input id="aRt" type="number" min="0"></label>
+        <label><span class="label">Replies</span><input id="aR" type="number" min="0"></label>
+        <label><span class="label">Impressions</span><input id="aI" type="number" min="0"></label>
+      </div>
+      <div class="logfoot"><span class="why">Wait a day or two after posting for numbers to settle.</span><button class="btn" id="logbtn">Save results</button></div>
+    </div>`;
+  $('logbtn').onclick = () => logActual(d, text);
+
+  requestAnimationFrame(()=>{ $('arc').style.strokeDashoffset = C*(1-d.score/100);
+    document.querySelectorAll('.bar i').forEach(b=>b.style.width=b.dataset.w+'%'); });
+  document.querySelectorAll('[data-use]').forEach(b=>b.onclick=()=>{ $('text').value=d.rewrites[b.dataset.use].text; upd(); scrollTo({top:0,behavior:'smooth'}); $('text').focus(); });
+  document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{ navigator.clipboard.writeText(d.rewrites[b.dataset.copy].text); b.textContent='Copied'; setTimeout(()=>b.textContent='Copy',1200); });
+}
+async function logActual(d, text){
+  const v = id => $(id).value === '' ? null : +$(id).value;
+  const actual = {likes:v('aL'), reposts:v('aRt'), replies:v('aR'), impressions:v('aI')};
+  if (Object.values(actual).some(x => x === null)) return alert('Fill in all four numbers.');
+  $('logbtn').disabled = true; $('logbtn').textContent = 'Saving…';
+  try{
+    const res = await fetch('/log',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({text, followers:+$('followers').value||0, score:d.score, base_likes:d.base_likes, predicted:d.prediction, actual})});
+    if(!res.ok) throw new Error('Could not save');
+    const p = d.prediction, keys = [['likes','Likes'],['reposts','Reposts'],['replies','Replies'],['impressions','Impressions']];
+    $('logcard').innerHTML = `<span class="label">Logged · predicted vs actual</span><div class="cmp">${keys.map(([k,n])=>{
+      const hit = actual[k] >= p[k][0] && actual[k] <= p[k][1];
+      return `<div><span class="label">${n}</span><b class="${hit?'hitc':'missc'}">${fmt(actual[k])}</b>${rng(p[k])} ${hit?'✓':'✗'}</div>`;}).join('')}</div>
+      <p class="why" style="margin-top:14px">Saved. Future forecasts will learn from this.</p>`;
+    loadCal();
+  }catch(e){ $('logbtn').disabled=false; $('logbtn').textContent='Save results'; alert(e.message); }
+}
+
+async function loadCal(){
+  try{
+    const c = await (await fetch('/calibration')).json();
+    if(!c.n) return;
+    $('calN').textContent = `Learned from ${c.n} post${c.n>1?'s':''}`;
+    $('calNote').textContent = c.n < 3 ? `Likes are being adjusted. Reply, repost and view ratios kick in after 3 posts.`
+      : `Likes ×${c.likes.toFixed(2)} for your account. Ratios tuned to your real results.`;
+  }catch{}
+}
+loadCal();
+upd();
+</script>
+</body>
+</html>
