@@ -78,3 +78,12 @@ def get_calibration():
 @app.get("/")
 def home():
     return FileResponse(FRONTEND)
+
+
+@app.api_route("/{full_path:path}", methods=["GET", "POST"])
+def fallback(full_path: str, request: Request):
+    # Serve the page for any unknown GET (handles hosting path quirks); report anything else.
+    if request.method == "GET" and FRONTEND.exists():
+        return FileResponse(FRONTEND)
+    raise HTTPException(404, {"error": "Not Found", "path": request.url.path,
+                              "frontend_exists": FRONTEND.exists(), "frontend_path": str(FRONTEND)})
